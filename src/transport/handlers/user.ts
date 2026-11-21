@@ -1,10 +1,32 @@
 import { Request, Response } from "express";
-import { UserService } from "../../services/types.js";
+import { AuthTokens, UserService } from "../../services/types.js";
 import { ConflictError, UnauthorizedError } from "../../domain/errors.js";
 
 export interface UserHandlers {
   register(req: Request, res: Response): Promise<void>;
   login(req: Request, res: Response): Promise<void>;
+  refresh(req: Request, res: Response): Promise<void>;
+  logout(req: Request, res: Response): Promise<void>;
+}
+
+const secure = process.env["NODE_ENV"] === "production";
+
+function setAuthCookies(res: Response, tokens: AuthTokens): void {
+  res.cookie("accessToken", tokens.accessToken, {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    maxAge: 15 * 60 * 1000,
+    path: "/",
+  });
+
+  res.cookie("refreshToken", tokens.refreshToken, {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: "/auth",
+  });
 }
 
 export const createUserHandlers = (service: UserService): UserHandlers => {
@@ -46,16 +68,12 @@ export const createUserHandlers = (service: UserService): UserHandlers => {
       }
 
       try {
-        const { accessToken, user } = await service.login(
+        const { accessToken, refreshToken, user } = await service.login(
           email.trim(),
           password
         );
 
-        res.cookie("accessToken", accessToken, {
-          httpOnly: true,
-          sameSite: "lax",
-          maxAge: 60 * 60 * 1000,
-        });
+        setAuthCookies(res, { accessToken, refreshToken });
 
         res.status(200).json(user);
       } catch (error) {
@@ -66,6 +84,58 @@ export const createUserHandlers = (service: UserService): UserHandlers => {
 
         console.error(error);
         res.status(500).json({ message: "Failed to login" });
+      }
+    },
+
+    async refresh(req: Request, res: Response): Promise<void> {
+      const token = req.cookies?.refreshToken;
+
+      if (typeof token !== "string") {
+        res.status(401).json({ message: "Unauthorized" });
+        return;
+      }
+
+      try {
+        const tokens = await service.refresh(token);
+
+        setAuthCookies(res, tokens);
+
+        res.status(200).json({ message: "Tokens updated" });
+      } catch (error) {
+        if (error instanceof UnauthorizedError) {
+          res.status(401).json({ message: "Unauthorized" });
+          return;
+        }
+
+        console.error(error);
+        res.status(500).json({ message: "Failed to refresh tokens" });
+      }
+    },
+
+    async logout(req: Request, res: Response): Promise<void> {
+      try {
+        const token = req.cookies?.refreshToken;
+
+        await service.logout(typeof token === "string" ? token : undefined);
+
+        res.clearCookie("accessToken", {
+          httpOnly: true,
+          secure,
+          sameSite: "lax",
+          path: "/",
+        });
+
+        res.clearCookie("refreshToken", {
+          httpOnly: true,
+          secure,
+          sameSite: "lax",
+          path: "/auth",
+        });
+
+        res.status(200).json({ message: "Logged out" });
+      } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Failed to logout" });
       }
     },
   };

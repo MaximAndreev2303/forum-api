@@ -10,6 +10,12 @@ export const createUserRepository = (): UserRepository => {
       return (user ?? undefined) as unknown as User | undefined;
     },
 
+    async findById(id: number): Promise<User | undefined> {
+      const user = await db.orm.public.User.where({ id }).first();
+
+      return (user ?? undefined) as unknown as User | undefined;
+    },
+
     async create(email: string, passwordHash: string): Promise<User> {
       const user = await db.orm.public.User.create({
         email,
