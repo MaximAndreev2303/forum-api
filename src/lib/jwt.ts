@@ -15,6 +15,26 @@ export function signAccessToken(userId: number, email: string): string {
   });
 }
 
+export function verifyAccessToken(token: string): { id: number; email: string } {
+  const payload = jwt.verify(token, accessSecret!);
+
+  if (
+    typeof payload === "string" ||
+    typeof payload.sub !== "string" ||
+    typeof payload["email"] !== "string"
+  ) {
+    throw new Error("INVALID_ACCESS_TOKEN");
+  }
+
+  const id = Number(payload.sub);
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new Error("INVALID_ACCESS_TOKEN");
+  }
+
+  return { id, email: payload["email"] };
+}
+
 // jwtid: randomUUID() робить кожен refresh-токен унікальним
 export function signRefreshToken(userId: number): string {
   return jwt.sign({ type: "refresh" }, refreshSecret!, {

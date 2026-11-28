@@ -8,6 +8,7 @@ export const createUserRouter = (handlers: UserHandlers) => {
   router.post("/auth/login", handlers.login);
   router.post("/auth/refresh", handlers.refresh);
   router.post("/auth/logout", handlers.logout);
+  router.get("/auth/me", handlers.me);
 
   return router;
 };

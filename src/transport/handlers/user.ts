@@ -1,12 +1,14 @@
 import { Request, Response } from "express";
 import { AuthTokens, UserService } from "../../services/types.js";
 import { ConflictError, UnauthorizedError } from "../../domain/errors.js";
+import { verifyAccessToken } from "../../lib/jwt.js";
 
 export interface UserHandlers {
   register(req: Request, res: Response): Promise<void>;
   login(req: Request, res: Response): Promise<void>;
   refresh(req: Request, res: Response): Promise<void>;
   logout(req: Request, res: Response): Promise<void>;
+  me(req: Request, res: Response): Promise<void>;
 }
 
 const secure = process.env["NODE_ENV"] === "production";
@@ -136,6 +138,22 @@ export const createUserHandlers = (service: UserService): UserHandlers => {
       } catch (error) {
         console.error(error);
         res.status(500).json({ message: "Failed to logout" });
+      }
+    },
+
+    async me(req: Request, res: Response): Promise<void> {
+      const token = req.cookies?.accessToken;
+
+      if (typeof token !== "string") {
+        res.status(401).json({ message: "Unauthorized" });
+        return;
+      }
+
+      try {
+        const user = verifyAccessToken(token);
+        res.status(200).json(user);
+      } catch {
+        res.status(401).json({ message: "Unauthorized" });
       }
     },
   };
