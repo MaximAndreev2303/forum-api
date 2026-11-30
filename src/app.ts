@@ -1,48 +1,19 @@
-import express from "express";
 import cookieParser from "cookie-parser";
+import express from "express";
+import type { Config } from "./config.js";
+import { createContainer } from "./container.js";
+import { ROUTES } from "./shared/constants/routes.js";
 
-import { createPostRepository } from "./repositories/post.js";
-import { createPostService } from "./services/post.js";
-import { createPostHandlers } from "./transport/handlers/post.js";
-import { createPostRouter } from "./transport/routers/post.js";
+export function createApp(config: Config) {
+	const { routers } = createContainer(config);
+	const app = express();
 
-import { createCategoryRepository } from "./repositories/category.js";
-import { createCategoryService } from "./services/category.js";
-import { createCategoryRouter } from "./transport/routers/category.js";
+	app.use(express.json());
+	app.use(cookieParser());
 
-import { createUserRepository } from "./repositories/user.js";
-import { createRefreshSessionRepository } from "./repositories/refresh-session.js";
-import { createUserService } from "./services/user.js";
-import { createUserHandlers } from "./transport/handlers/user.js";
-import { createUserRouter } from "./transport/routers/user.js";
+	app.use(ROUTES.POSTS, routers.post);
+	app.use(ROUTES.CATEGORIES, routers.category);
+	app.use(ROUTES.AUTH, routers.auth);
 
-const app = express();
-
-app.use(express.json());
-app.use(cookieParser());
-
-// Для постов
-const postRepository = createPostRepository();
-const postService = createPostService(postRepository);
-const postHandlers = createPostHandlers(postService);
-const postRouter = createPostRouter(postHandlers);
-
-// Для категорий
-const categoryRepository = createCategoryRepository();
-const categoryService = createCategoryService(categoryRepository);
-const categoryRouter = createCategoryRouter(categoryService);
-
-// Для пользователей (регистрация, вход, refresh и выход)
-const userRepository = createUserRepository();
-const refreshSessionRepository = createRefreshSessionRepository();
-const userService = createUserService(userRepository, refreshSessionRepository);
-const userHandlers = createUserHandlers(userService);
-const userRouter = createUserRouter(userHandlers);
-
-app.use(postRouter);
-app.use(categoryRouter);
-app.use(userRouter);
-
-app.listen(8000, () => {
-  console.log("Server is running on http://localhost:8000");
-});
+	return app;
+}

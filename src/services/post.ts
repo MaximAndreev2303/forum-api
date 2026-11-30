@@ -1,23 +1,30 @@
-import { Post } from "../domain/post/entity.js";
-import { Repository } from "../domain/post/repository.js";
-import { PostService, CreatePostService } from "./types.js";
+import type { Post } from "../domain/post/entity.js";
+import type { Repository } from "../domain/post/repository.js";
 
-export const createPostService: CreatePostService = (
-  repository: Repository
-): PostService => {
-  return {
-    getPosts(category?: string, take?: number): Promise<Post[]> {
-      return repository.getAll(category, take);
-    },
+export interface PostService {
+	getPosts(category?: string, take?: number): Promise<Post[]>;
+	getPostById(id: number): Promise<Post | undefined>;
+	createPost(
+		post: Omit<Post, "id" | "categoryId"> & { categoryId: number },
+	): Promise<Post>;
+}
 
-    getPostById(id: number): Promise<Post | undefined> {
-      return repository.getById(id);
-    },
+export type CreatePostService = (repository: Repository) => PostService;
 
-    createPost(
-      post: Omit<Post, "id" | "categoryId"> & { categoryId: number }
-    ): Promise<Post> {
-      return repository.addPost(post);
-    },
-  };
+export const createPostService: CreatePostService = (repository) => {
+	return {
+		getPosts(category?: string, take?: number): Promise<Post[]> {
+			return repository.getAll(category, take);
+		},
+
+		getPostById(id: number): Promise<Post | undefined> {
+			return repository.getById(id);
+		},
+
+		createPost(
+			post: Omit<Post, "id" | "categoryId"> & { categoryId: number },
+		): Promise<Post> {
+			return repository.addPost(post);
+		},
+	};
 };

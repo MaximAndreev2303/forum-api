@@ -1,16 +1,16 @@
-import 'dotenv/config';
-import postgres from '@prisma/orm-postgres/runtime';
-import { Temporal } from '@js-temporal/polyfill';
-import type { Contract } from './contract.d';
-import contractJson from './contract.json' with { type: 'json' };
+import { Temporal } from "@js-temporal/polyfill";
+import postgres, { type PostgresClient } from "@prisma/orm-postgres/runtime";
+import type { Contract } from "./contract.d";
+import contractJson from "./contract.json" with { type: "json" };
 
-Object.defineProperty(globalThis, 'Temporal', {
-  value: Temporal,
-  writable: true,
-  configurable: true,
-});
+export type Database = PostgresClient<Contract>;
 
-export const db = postgres<Contract>({
-  contractJson,
-  url: process.env['DATABASE_URL']!,
+export function createDb(url: string): Database {
+	return postgres<Contract>({ contractJson, url });
+}
+
+Object.defineProperty(globalThis, "Temporal", {
+	value: Temporal,
+	writable: true,
+	configurable: true,
 });
