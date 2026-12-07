@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { ConflictError, UnauthorizedError } from "../../domain/errors.js";
 import type { AuthService } from "../../services/auth/auth.types.js";
+import { InvalidDataError, UnauthorizedError } from "../../shared/errors.js";
 import {
 	clearAuthCookies,
 	readRefreshToken,
@@ -15,119 +15,70 @@ export interface AuthHandlers {
 	me(req: Request, res: Response): Promise<void>;
 }
 
+function readCredentials(req: Request): { email: string; password: string } {
+	const { email, password } = req.body ?? {};
+
+	if (
+		typeof email !== "string" ||
+		!email.trim() ||
+		typeof password !== "string" ||
+		!password
+	) {
+		throw new InvalidDataError("Email and password are required");
+	}
+
+	return { email: email.trim(), password };
+}
+
 export const createAuthHandlers = (service: AuthService): AuthHandlers => {
 	return {
 		async register(req, res) {
-			const { email, password } = req.body ?? {};
+			const { email, password } = readCredentials(req);
 
-			if (
-				typeof email !== "string" ||
-				!email.trim() ||
-				typeof password !== "string" ||
-				!password
-			) {
-				res.status(422).json({ message: "Email and password are required" });
-				return;
-			}
+			const user = await service.register(email, password);
 
-			try {
-				const user = await service.register(email.trim(), password);
-				res.status(201).json(user);
-			} catch (error) {
-				if (error instanceof ConflictError) {
-					res.status(409).json({ message: error.message });
-					return;
-				}
-
-				console.error(error);
-				res.status(500).json({ message: "Failed to register user" });
-			}
+			res.status(201).json(user);
 		},
 
 		async login(req, res) {
-			const { email, password } = req.body ?? {};
+			const { email, password } = readCredentials(req);
 
-			if (
-				typeof email !== "string" ||
-				!email.trim() ||
-				typeof password !== "string" ||
-				!password
-			) {
-				res.status(422).json({ message: "Email and password are required" });
-				return;
-			}
+			const { accessToken, refreshToken, user } = await service.login(
+				email,
+				password,
+			);
 
-			try {
-				const { accessToken, refreshToken, user } = await service.login(
-					email.trim(),
-					password,
-				);
+			setAuthCookies(res, { accessToken, refreshToken });
 
-				setAuthCookies(res, { accessToken, refreshToken });
-
-				res.status(200).json(user);
-			} catch (error) {
-				if (error instanceof UnauthorizedError) {
-					res.status(401).json({ message: error.message });
-					return;
-				}
-
-				console.error(error);
-				res.status(500).json({ message: "Failed to login" });
-			}
+			res.status(200).json(user);
 		},
 
 		async refresh(req, res) {
 			const token = readRefreshToken(req);
 
 			if (token === undefined) {
-				res.status(401).json({ message: "Unauthorized" });
-				return;
+				throw new UnauthorizedError();
 			}
 
-			try {
-				const tokens = await service.refresh(token);
+			const tokens = await service.refresh(token);
 
-				setAuthCookies(res, tokens);
+			setAuthCookies(res, tokens);
 
-				res.status(200).json({ message: "Tokens updated" });
-			} catch (error) {
-				if (error instanceof UnauthorizedError) {
-					res.status(401).json({ message: "Unauthorized" });
-					return;
-				}
-
-				console.error(error);
-				res.status(500).json({ message: "Failed to refresh tokens" });
-			}
+			res.status(200).json({ message: "Tokens updated" });
 		},
 
 		async logout(req, res) {
-			try {
-				await service.logout(readRefreshToken(req));
+			await service.logout(readRefreshToken(req));
 
-				clearAuthCookies(res);
+			clearAuthCookies(res);
 
-				res.status(200).json({ message: "Logged out" });
-			} catch (error) {
-				console.error(error);
-				res.status(500).json({ message: "Failed to logout" });
-			}
+			res.status(200).json({ message: "Logged out" });
 		},
 
 		async me(_req, res) {
-			try {
-				const user = await service.me(res.locals.userId);
-				res.status(200).json(user);
-			} catch (error) {
-				if (error instanceof UnauthorizedError) {
-					res.status(401).json({ message: error.message });
-					return;
-				}
+			const user = await service.me(res.locals.userId);
 
-				console.error(error);
-				res.status(500).json({ message: "Failed to fetch current user" });
-			}
+			res.status(200).json(user);
 		},
 	};
 };

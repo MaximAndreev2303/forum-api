@@ -2,11 +2,11 @@ import { Router } from "express";
 import type { PostHandlers } from "../handlers/post.js";
 
 export const createPostRouter = (handlers: PostHandlers) => {
-  const router = Router();
+	const router = Router();
 
-  router.get("/", handlers.getAllPosts);
-  router.get("/:id", handlers.getOnePost);
-  router.post("/", handlers.createNewPost);
+	router.get("/", handlers.getAllPosts);
+	router.get("/:id", handlers.getOnePost);
+	router.post("/", handlers.createNewPost);
 
-  return router;
+	return router;
 };

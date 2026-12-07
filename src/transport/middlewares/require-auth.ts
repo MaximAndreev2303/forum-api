@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
 import type { TokenService } from "../../services/auth/auth.types.js";
+import { UnauthorizedError } from "../../shared/errors.js";
 import { readAccessToken } from "../cookies/auth-cookie.js";
 
 export function createRequireAuth(tokens: TokenService): RequestHandler {
@@ -7,15 +8,20 @@ export function createRequireAuth(tokens: TokenService): RequestHandler {
 		const token = readAccessToken(req);
 
 		if (token === undefined) {
-			res.status(401).json({ message: "Unauthorized" });
+			next(new UnauthorizedError());
 			return;
 		}
 
+		let userId: number;
+
 		try {
-			res.locals.userId = tokens.verifyAccess(token);
-			next();
+			userId = tokens.verifyAccess(token);
 		} catch {
-			res.status(401).json({ message: "Unauthorized" });
+			next(new UnauthorizedError());
+			return;
 		}
+
+		res.locals.userId = userId;
+		next();
 	};
 }

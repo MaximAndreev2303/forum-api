@@ -1,11 +1,10 @@
 import type { Request, Response } from "express";
 import type { CreateCategoryDto } from "../../dto/category.js";
+import { BadRequestError, InvalidDataError } from "../../shared/errors.js";
 
 export interface CategoryService {
 	getCategories(): Promise<{ id: number; name: string }[]>;
-	getCategoryById(
-		id: number,
-	): Promise<{ id: number; name: string } | undefined>;
+	getCategoryById(id: number): Promise<{ id: number; name: string }>;
 	createCategory(
 		category: CreateCategoryDto,
 	): Promise<{ id: number; name: string }>;
@@ -22,6 +21,7 @@ export const createCategoryHandlers = (
 ): CategoryHandlers => ({
 	async getAllCategories(_req, res) {
 		const categories = await service.getCategories();
+
 		res.status(200).json(categories);
 	},
 
@@ -29,33 +29,23 @@ export const createCategoryHandlers = (
 		const id = Number(req.params.id);
 
 		if (!Number.isInteger(id) || id <= 0) {
-			res.status(400).json({ message: "Invalid category id" });
-			return;
+			throw new BadRequestError("Invalid category id");
 		}
 
 		const category = await service.getCategoryById(id);
-
-		if (!category) {
-			res.status(404).json({ message: "Category not found" });
-			return;
-		}
 
 		res.status(200).json(category);
 	},
 
 	async createNewCategory(req, res) {
-		const { name } = req.body as CreateCategoryDto;
+		const { name } = (req.body ?? {}) as CreateCategoryDto;
 
 		if (typeof name !== "string" || !name.trim()) {
-			res.status(422).json({ message: "Invalid category data" });
-			return;
+			throw new InvalidDataError("Invalid category data");
 		}
 
-		try {
-			const category = await service.createCategory({ name: name.trim() });
-			res.status(201).json(category);
-		} catch {
-			res.status(409).json({ message: "Category name already exists" });
-		}
+		const category = await service.createCategory({ name: name.trim() });
+
+		res.status(201).json(category);
 	},
 });

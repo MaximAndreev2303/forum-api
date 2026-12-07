@@ -36,9 +36,7 @@ export function createContainer(config: Config) {
 		createPostHandlers(createPostService(createPostRepository(db))),
 	);
 	const categoryRouter = createCategoryRouter(
-		createCategoryHandlers(
-			createCategoryService(createCategoryRepository(db)),
-		),
+		createCategoryHandlers(createCategoryService(createCategoryRepository(db))),
 	);
 	const authRouter = createAuthRouter(createAuthHandlers(auth), requireAuth);
 

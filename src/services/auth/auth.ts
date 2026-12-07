@@ -1,4 +1,4 @@
-import { ConflictError, UnauthorizedError } from "../../domain/errors.js";
+import { ConflictError, UnauthorizedError } from "../../shared/errors.js";
 import type { AuthService, AuthServiceDeps } from "./auth.types.js";
 
 export function createAuthService({
@@ -13,7 +13,7 @@ export function createAuthService({
 			const existing = await users.findByEmail(email);
 
 			if (existing) {
-				throw new ConflictError("User with this email already exists");
+				throw new ConflictError("User with this email");
 			}
 
 			const passwordHash = await passwords.hash(password);
@@ -92,7 +92,7 @@ export function createAuthService({
 			const user = await users.findById(userId);
 
 			if (!user) {
-				throw new UnauthorizedError("Unauthorized");
+				throw new UnauthorizedError();
 			}
 
 			return { id: user.id, email: user.email };
